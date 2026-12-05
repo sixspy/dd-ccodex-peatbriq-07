@@ -11,6 +11,18 @@
       "pass_hash": "8b1b129093607118716cd9d0ce289b04034a018f531dce1551a86201b8b79da0",
       "display": "巡察",
       "role_code": "viewer"
+    },
+    {
+      "login_name": "rigger_a",
+      "pass_hash": "8b1b129093607118716cd9d0ce289b04034a018f531dce1551a86201b8b79da0",
+      "display": "司索甲",
+      "role_code": "rigger"
+    },
+    {
+      "login_name": "rigger_b",
+      "pass_hash": "8b1b129093607118716cd9d0ce289b04034a018f531dce1551a86201b8b79da0",
+      "display": "司索乙",
+      "role_code": "rigger"
     }
   ],
   "pits": [

@@ -17,6 +17,7 @@
 | --- | --- | --- |
 | `briquer` | `peat-demo` | 压砖工（可写） |
 | `viewer` | `peat-demo` | 只读巡察 |
+| `rigger_a` / `rigger_b` | `peat-demo` | 司索甲 / 司索乙（倒垛可写） |
 
 ## 一键起（交付）
 
@@ -35,6 +36,7 @@ pip install -r requirements.txt
 uvicorn app:app --reload --port 13440
 pytest -q
 python scripts/loc_count.py
+python scripts/race_pb_f07_bin.py   # 同仓格双路抢倒垛争用演示
 ```
 
 ## 业务不变量
@@ -44,12 +46,14 @@ python scripts/loc_count.py
 3. 机次未结批 → 禁止出具**正式**热值证（影子证可试算）  
 4. 无合格正式热值证 → 禁止垛入库与发运扣吨  
 5. 外置氧弹热量计 / 含水快测仪默认为空桩，须联机或手工录入并留痕
+6. 同仓格双路抢倒垛 → 草案并行入匣，升正只许一路；败方草案作废仅留争用痕，不得刷成已倒
 
 ## 后端模块（≥5）
 
 `cut_flow` `dry_flow` `press_batch_flow` `calorific_flow` `stack_flow` `ship_flow`  
+`restack_flow` `bin_hold`（同仓格倒垛登记 · 仓格占用，升正联改）  
 `calorimeter_stub` `moisture_stub` · `store` `identity` `mutex` `policy` · `peat_rules` `domain_ref`
 
 ## 前端视图（≥3）
 
-总览、湿基采掘、晾晒含水、机次结批、热值检定、垛码入库、发运扣垛、外置空桩（8 页）
+总览、湿基采掘、晾晒含水、机次结批、热值检定、垛码入库、倒垛登记、发运扣垛、外置空桩（9 页）

@@ -54,6 +54,8 @@
           <span class="muted">已结批</span></div>
         <div class="card"><h2>垛场余吨</h2><div class="stat">${dash.stack.remain_tons_total}</div>
           <span class="muted">垛位 ${dash.stack.stack_count}</span></div>
+        <div class="card"><h2>倒垛登记</h2><div class="stat">${dash.restack.official_count}</div>
+          <span class="muted">正式倒垛 ${dash.restack.official_tons} 吨 · 草案匣 ${dash.restack.draft_count} 待裁</span></div>
         <div class="card"><h2>累计发运</h2><div class="stat">${dash.ship.shipped_tons}</div>
           <span class="muted">扣垛吨</span></div>
         <div class="card"><h2>外置仪器</h2>
@@ -413,6 +415,7 @@
     const stacks = await API.get("/api/stacks");
     const certs = (await API.get("/api/certs")).filter((c) => !c.is_shadow && c.status === "正式");
     const intakes = await API.get("/api/intakes");
+    const bins = await API.get("/api/bins");
     main.innerHTML = `
       <div class="card">
         <h2>垛码入库</h2>
@@ -433,6 +436,33 @@
           { key: "cap_tons", label: "容量" },
           { key: "status", label: "状态" },
         ])}
+      </div>
+      <div class="card">
+        <h2>仓格占用</h2>
+        ${tableFrom(bins, [
+          { key: "bin_code", label: "仓格" },
+          { key: "zone_name", label: "场区" },
+          {
+            key: "status",
+            label: "占用",
+            fmt: (r) =>
+              r.status === "占用"
+                ? "<span class='badge warn'>占用</span>"
+                : "<span class='badge ok'>空闲</span>",
+          },
+          {
+            key: "occupant_code",
+            label: "已倒",
+            fmt: (r) =>
+              r.occupant_code
+                ? `<span class='badge ok'>${r.occupant_code}</span>`
+                : "<span class='muted'>—</span>",
+          },
+          { key: "occupant_lane", label: "路" },
+          { key: "occupant_tons", label: "倒垛吨" },
+          { key: "occupant_promoted_at", label: "升正时间" },
+        ])}
+        <p class="muted">只有升正的正式倒垛才占仓格；草案与作废单不刷已倒。</p>
       </div>
       <div class="card">
         <h2>入库记录</h2>
@@ -457,6 +487,87 @@
         });
         flash("已垛入库", "ok");
         renderStack();
+      } catch (e) {
+        flash(e.message, "err");
+      }
+    };
+  }
+
+  async function renderRestack() {
+    const bins = await API.get("/api/bins");
+    const stacks = await API.get("/api/stacks");
+    const restacks = await API.get("/api/restacks");
+    const freeBins = bins.filter((b) => b.status === "空闲");
+    const srcStacks = stacks.filter((s) => s.remain_tons > 0);
+    main.innerHTML = `
+      <div class="card">
+        <h2>登记倒垛草案</h2>
+        <form class="inline" id="form-restack">
+          <label>倒垛单<input name="restack_code" required /></label>
+          <label>仓格<select name="bin_id">${freeBins.map((b) => `<option value="${b.id}">${b.bin_code}</option>`).join("")}</select></label>
+          <label>源垛<select name="from_stack_id">${srcStacks.map((s) => `<option value="${s.id}">${s.stack_code} (${s.remain_tons}t)</option>`).join("")}</select></label>
+          <label>目标垛<select name="to_stack_id">${stacks.map((s) => `<option value="${s.id}">${s.stack_code}</option>`).join("")}</select></label>
+          <label>吨<input name="tons" type="number" step="0.1" required /></label>
+          <label>路别<select name="lane"><option>甲</option><option>乙</option></select></label>
+          <button type="submit">入草案匣</button>
+        </form>
+        <p class="muted">两路草案可并行入匣；升正只许一路，败方草案作废仅留争用痕。</p>
+      </div>
+      <div class="card">
+        <h2>倒垛单</h2>
+        ${tableFrom(restacks, [
+          { key: "restack_code", label: "单号" },
+          { key: "bin_code", label: "仓格" },
+          { key: "from_stack_code", label: "源垛" },
+          { key: "to_stack_code", label: "目标垛" },
+          { key: "tons", label: "吨" },
+          { key: "lane", label: "路" },
+          {
+            key: "status",
+            label: "状态",
+            fmt: (r) =>
+              r.status === "正式"
+                ? "<span class='badge ok'>正式</span>"
+                : r.status === "作废"
+                  ? "<span class='badge warn'>作废</span>"
+                  : "<span class='badge'>草案</span>",
+          },
+          { key: "operator", label: "司索" },
+        ])}
+        <div id="restack-ops"></div>
+      </div>`;
+    const ops = document.getElementById("restack-ops");
+    restacks
+      .filter((r) => r.status === "草案")
+      .forEach((r) => {
+        const b = el("button", "secondary", `升正 ${r.restack_code}`);
+        b.type = "button";
+        b.onclick = async () => {
+          try {
+            await API.post(`/api/restacks/${r.id}/promote`, {});
+            flash(`倒垛单 ${r.restack_code} 已升正`, "ok");
+            renderRestack();
+          } catch (e) {
+            flash(e.message, "err");
+            renderRestack();
+          }
+        };
+        ops.appendChild(b);
+      });
+    document.getElementById("form-restack").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      try {
+        await API.post("/api/restacks", {
+          restack_code: fd.get("restack_code"),
+          bin_id: parseInt(fd.get("bin_id"), 10),
+          from_stack_id: parseInt(fd.get("from_stack_id"), 10),
+          to_stack_id: parseInt(fd.get("to_stack_id"), 10),
+          tons: parseFloat(fd.get("tons")),
+          lane: fd.get("lane"),
+        });
+        flash("倒垛草案已入匣", "ok");
+        renderRestack();
       } catch (e) {
         flash(e.message, "err");
       }
@@ -579,6 +690,7 @@
     press: renderPress,
     calorific: renderCalorific,
     stack: renderStack,
+    restack: renderRestack,
     ship: renderShip,
     stubs: renderStubs,
   };

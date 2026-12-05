@@ -177,14 +177,35 @@ CREATE TABLE IF NOT EXISTS ship_dispatches (
   operator TEXT DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS yard_bins (
+  id INTEGER PRIMARY KEY,
+  bin_code TEXT NOT NULL UNIQUE,
+  zone_name TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '空闲',
+  occupant_restack_id INTEGER,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS restack_orders (
+  id INTEGER PRIMARY KEY,
+  restack_code TEXT NOT NULL UNIQUE,
+  bin_id INTEGER NOT NULL REFERENCES yard_bins(id),
+  from_stack_id INTEGER NOT NULL REFERENCES stack_pallets(id),
+  to_stack_id INTEGER NOT NULL REFERENCES stack_pallets(id),
+  tons REAL NOT NULL,
+  lane TEXT NOT NULL DEFAULT '甲',
+  status TEXT NOT NULL DEFAULT '草案',
+  operator TEXT DEFAULT '',
+  created_at TEXT NOT NULL,
+  promoted_at TEXT DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS mutex_holders (
   lock_name TEXT PRIMARY KEY,
   holder TEXT NOT NULL,
   generation INTEGER NOT NULL,
   expires_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS mutex_traces (
+);CREATE TABLE IF NOT EXISTS mutex_traces (
   id INTEGER PRIMARY KEY,
   lock_name TEXT NOT NULL,
   actor TEXT NOT NULL,

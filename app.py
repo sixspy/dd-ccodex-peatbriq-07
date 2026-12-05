@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend import (
+    bin_hold,
     calorific_flow,
     calorimeter_stub,
     cut_flow,
@@ -19,6 +20,7 @@ from backend import (
     peat_rules,
     policy,
     press_batch_flow,
+    restack_flow,
     ship_flow,
     stack_flow,
     store,
@@ -37,6 +39,7 @@ def db():
     if _CONN is None:
         _CONN = store.bootstrap()
         identity.ensure_demo_staff(_CONN)
+        bin_hold.ensure_demo_bins(_CONN)
         calorimeter_stub.ensure(_CONN)
         moisture_stub.ensure(_CONN)
         _CONN.commit()
@@ -123,6 +126,7 @@ def api_dashboard(authorization: str | None = Header(default=None)):
         "press": press_batch_flow.press_board(conn),
         "calorific": calorific_flow.calorific_board(conn),
         "stack": stack_flow.stack_board(conn),
+        "restack": restack_flow.restack_board(conn),
         "ship": ship_flow.ship_board(conn),
         "calorimeter": calorimeter_stub.get_state(conn),
         "moisture_meter": moisture_stub.get_state(conn),
@@ -496,6 +500,58 @@ def api_intake(body: IntakeBody, authorization: str | None = Header(default=None
             as_shadow=body.as_shadow,
             actor=user["login_name"],
         )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+# ---------- restack ----------
+class RestackBody(BaseModel):
+    restack_code: str
+    bin_id: int
+    from_stack_id: int
+    to_stack_id: int
+    tons: float
+    lane: str = "甲"
+
+
+@app.get("/api/bins")
+def api_bins(authorization: str | None = Header(default=None)):
+    actor_from(authorization)
+    return bin_hold.list_bins(db())
+
+
+@app.get("/api/restacks")
+def api_restacks(
+    authorization: str | None = Header(default=None),
+    bin_id: int | None = None,
+):
+    actor_from(authorization)
+    return restack_flow.list_restacks(db(), bin_id)
+
+
+@app.post("/api/restacks")
+def api_restack_open(body: RestackBody, authorization: str | None = Header(default=None)):
+    user = actor_from(authorization, write=True)
+    try:
+        return restack_flow.open_restack(
+            db(),
+            restack_code=body.restack_code,
+            bin_id=body.bin_id,
+            from_stack_id=body.from_stack_id,
+            to_stack_id=body.to_stack_id,
+            tons=body.tons,
+            lane=body.lane,
+            actor=user["login_name"],
+        )
+    except Exception as e:
+        raise map_err(e) from e
+
+
+@app.post("/api/restacks/{restack_id}/promote")
+def api_restack_promote(restack_id: int, authorization: str | None = Header(default=None)):
+    user = actor_from(authorization, write=True)
+    try:
+        return restack_flow.promote_restack(db(), restack_id, user["login_name"])
     except Exception as e:
         raise map_err(e) from e
 

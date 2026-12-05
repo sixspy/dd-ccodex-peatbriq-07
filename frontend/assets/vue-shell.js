@@ -36,6 +36,7 @@ createApp({
           {h:'/press.html', t:'机次结批'},
           {h:'/calorific.html', t:'热值检定'},
           {h:'/stack.html', t:'垛码入库'},
+          {h:'/restack.html', t:'倒垛登记'},
           {h:'/ship.html', t:'发运扣垛'},
           {h:'/stubs.html', t:'外置空桩'}
         ]" :key="item.h" :href="item.h" :class="{active: isActive(item.h)}">{{ item.t }}</a>
